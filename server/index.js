@@ -13,7 +13,7 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Read allowed frontend origins from environment variables.
-const allowedOrigins = (process.env.CLIENT_URL || '')
+const allowedOrigins = ('http://localhost:5173' || '')
     .split(',')
     .map(origin => origin.trim())
     .filter(Boolean);

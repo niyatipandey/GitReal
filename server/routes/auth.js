@@ -1,6 +1,7 @@
 const express = require('express');
 const axios = require('axios');
 const router = express.Router();
+const crypto = require('crypto');
 const languageAnalyse = require('../services/analytics/languageAnalysis')
 const {getLanguageFromFile,getLanguagesFromFiles} = require('../services/analytics/fileLanguage');
 const languageRecency = require('../services/analytics/languageRecency');
@@ -10,13 +11,323 @@ const detectSourceTechnologies = require('../services/analytics/sourceAnalysis')
 const {isEligibleSourceFile,getFilePriority} = require('../services/analytics/sourceFileSelection');
 const findSkillsToInvestigate = require('../services/analytics/skillMatching');
 
+
+const REPOSITORY_LIMIT = 20;
+const REPOSITORY_PAGE_SIZE = 10;
+const REPOSITORY_BATCH_SIZE = 5;
+const REPOSITORY_CONCURRENCY = 2;
+const FILE_CONCURRENCY = 2;
+const SOURCE_FILE_BATCH_SIZE = 10;
+
+async function mapWithConcurrency(items, concurrency, worker) {
+    const results = new Array(items.length);
+    let nextIndex = 0;
+
+    async function runWorker() {
+        while (true) {
+            const index = nextIndex++;
+
+            if (index >= items.length) return;
+
+            results[index] = await worker(items[index], index);
+        }
+    }
+
+    const workerCount = Math.min(concurrency, items.length);
+
+    await Promise.all(
+        Array.from({ length: workerCount }, () => runWorker())
+    );
+
+    return results;
+}
+
+async function fetchOwnedRepositories(token) {
+    const repositories = [];
+
+    for (
+        let page = 1;
+        repositories.length < REPOSITORY_LIMIT;
+        page++
+    ) {
+        const response = await axios.get(
+            'https://api.github.com/user/repos',
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                params: {
+                    per_page: REPOSITORY_PAGE_SIZE,
+                    page,
+                    sort: 'updated',
+                    type: 'owner'
+                }
+            }
+        );
+
+        repositories.push(...response.data);
+
+        if (response.data.length < REPOSITORY_PAGE_SIZE) {
+            break;
+        }
+    }
+
+    return repositories.slice(0, REPOSITORY_LIMIT);
+}
+
+
+async function scanRepository(repo, token) {
+    const owner = repo.owner.login;
+
+    const result = {
+        repoName: repo.name,
+        owner,
+        sourceFiles: [],
+        technologies: [],
+        sourceTechnologies: [],
+        scanStatus: 'complete',
+        scanStats: {
+            sourceFilesSelected: 0,
+            sourceFilesFetched: 0,
+            sourceFilesFailed: 0,
+            dependencyFilesSelected: 0,
+            dependencyFilesFetched: 0,
+            dependencyFilesFailed: 0,
+            treeTruncated: false
+        }
+    };
+
+    try {
+        const treeResponse = await axios.get(
+            `https://api.github.com/repos/${owner}/${repo.name}/git/trees/${repo.default_branch}?recursive=1`,
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const tree = treeResponse.data.tree || [];
+
+        result.scanStats.treeTruncated =
+            treeResponse.data.truncated === true;
+
+        const excludedDirs = new Set([
+            'node_modules', 'dist', 'build', 'coverage',
+            '.git', '.next', '.vite', '.turbo', '.cache',
+            'vendor', 'venv', '.venv', '__pycache__',
+            'target', 'out'
+        ]);
+
+        const packageFiles = tree.filter(file => {
+            const pathParts = file.path.split('/');
+
+            return (
+                file.type === 'blob' &&
+                !pathParts.some(part => excludedDirs.has(part)) &&
+                (
+                    file.path === 'package.json' ||
+                    file.path.endsWith('/package.json')
+                )
+            );
+        });
+
+        const sourceFiles = tree
+            .filter(file =>
+                file.type === 'blob' &&
+                isEligibleSourceFile(file.path)
+            )
+            .sort(
+                (a, b) =>
+                    getFilePriority(a.path) -
+                    getFilePriority(b.path)
+            );
+
+        result.scanStats.sourceFilesSelected = sourceFiles.length;
+        result.scanStats.dependencyFilesSelected = packageFiles.length;
+
+        // Fetch dependency manifests with bounded concurrency.
+        const dependencyResults = await mapWithConcurrency(
+            packageFiles,
+            FILE_CONCURRENCY,
+            async file => {
+                try {
+                    const response = await axios.get(
+                        `https://api.github.com/repos/${owner}/${repo.name}/git/blobs/${file.sha}`,
+                        {
+                            headers: {
+                                Authorization: `Bearer ${token}`
+                            }
+                        }
+                    );
+
+                    const packageJson = decodePackageJson(
+                        response.data.content
+                    );
+
+                    const technologies = detectTechnologies(packageJson);
+
+                    return {
+                        success: true,
+                        file,
+                        technologies: technologies.map(name => ({
+                            name,
+                            evidence: {
+                                type: 'dependency',
+                                source: file.path,
+                                details: `${name} is declared in ${file.path}`
+                            }
+                        }))
+                    };
+                } catch (error) {
+                    console.error(
+                        `Dependency file failed: ${file.path}`,
+                        error.message
+                    );
+
+                    return { success: false };
+                }
+            }
+        );
+
+        dependencyResults.forEach(item => {
+            if (!item.success) {
+                result.scanStats.dependencyFilesFailed++;
+                return;
+            }
+
+            result.scanStats.dependencyFilesFetched++;
+            result.technologies.push(...item.technologies);
+        });
+
+        // Fetch source files in batches, with a strict concurrency limit.
+        for (
+            let i = 0;
+            i < sourceFiles.length;
+            i += SOURCE_FILE_BATCH_SIZE
+        ) {
+            const batch = sourceFiles.slice(
+                i,
+                i + SOURCE_FILE_BATCH_SIZE
+            );
+
+            const fileResults = await mapWithConcurrency(
+                batch,
+                FILE_CONCURRENCY,
+                async file => {
+                    try {
+                        const response = await axios.get(
+                            `https://api.github.com/repos/${owner}/${repo.name}/git/blobs/${file.sha}`,
+                            {
+                                headers: {
+                                    Authorization: `Bearer ${token}`
+                                }
+                            }
+                        );
+
+                        const content = Buffer.from(
+                            response.data.content,
+                            'base64'
+                        ).toString('utf-8');
+
+                        return {
+                            success: true,
+                            file,
+                            content
+                        };
+                    } catch (error) {
+                        console.error(
+                            `Source file failed: ${file.path}`,
+                            error.message
+                        );
+
+                        return { success: false };
+                    }
+                }
+            );
+
+            fileResults.forEach(item => {
+                if (!item.success) {
+                    result.scanStats.sourceFilesFailed++;
+                    return;
+                }
+
+                result.scanStats.sourceFilesFetched++;
+
+                // Keep metadata only; do not return source code to the frontend.
+                result.sourceFiles.push(item.file);
+
+                const detected = detectSourceTechnologies(
+                    item.content,
+                    item.file.path
+                );
+
+                detected.forEach(name => {
+                    result.sourceTechnologies.push({
+                        name,
+                        evidence: {
+                            type: 'source_code',
+                            source: item.file.path,
+                            details: `${name} is referenced in ${item.file.path}`
+                        }
+                    });
+                });
+            });
+        }
+
+        const hasFailures =
+            result.scanStats.sourceFilesFailed > 0 ||
+            result.scanStats.dependencyFilesFailed > 0 ||
+            result.scanStats.treeTruncated;
+
+        if (hasFailures) {
+            result.scanStatus = 'partial';
+        }
+
+    } catch (error) {
+        console.error(
+            `Repository scan failed: ${repo.name}`,
+            error.response?.data?.message || error.message
+        );
+
+        result.scanStatus = 'failed';
+        result.scanError = 'Repository could not be fully inspected';
+    }
+
+    return result;
+}
+
 router.get('/github', (req, res) => {
-  const githubAuthUrl = `https://github.com/login/oauth/authorize?client_id=${process.env.GITHUB_CLIENT_ID}&scope=read:user,public_repo`;
-  res.redirect(githubAuthUrl);
+  const state = crypto.randomBytes(16).toString('hex');
+  req.session.oauthState = state;
+
+  req.session.save((err) => {
+    if (err) {
+      console.error('Session save failed:', err);
+      return res.status(500).json({ error: 'Failed to start login' });
+    }
+
+    const params = new URLSearchParams({
+      client_id: process.env.GITHUB_CLIENT_ID,
+      scope: 'read:user,public_repo',
+      state
+    });
+
+    res.redirect(`https://github.com/login/oauth/authorize?${params}`);
+  });
 });
 
+
+
 router.get('/github/callback', async (req, res) => {
-  const { code } = req.query;
+  const { code, state } = req.query;
+
+    const expected = req.session.oauthState;
+    delete req.session.oauthState; // single use, even if the check fails
+
+    if (!state || !expected || state !== expected) {
+    return res.status(403).json({ error: 'Invalid OAuth state' });
+    }
   try{
 
   const response = await axios.post('https://github.com/login/oauth/access_token', {
@@ -209,394 +520,175 @@ router.get('/github/repo/tree', async (req, res) => {
   }
 });
 
-function allSkillsSourceVerified(resumeSkills, technologyEvidence) {
-  const results = findSkillsToInvestigate(
-    resumeSkills,
-    technologyEvidence
-  );
-
-  return (
-    results.length > 0 &&
-    results.every(result => result.status === 'source_verified')
-  );
-}
 
 router.post('/github/analyze', async (req, res) => {
-  const token = req.session.githubAccessToken;
-  const resumeSkills = req.body.resumeSkills;
+    const token = req.session.githubAccessToken;
+    const resumeSkills = req.body.resumeSkills;
 
-  const hasResumeSkills =
-    resumeSkills &&
-    Object.values(resumeSkills).some(
-      skills => Array.isArray(skills) && skills.length > 0
-    );
-
-  if (!hasResumeSkills) {
-    return res.status(400).json({
-      error: 'Resume skills are required for repository analysis.'
-    });
-  }
-
-  if (!token) {
-    return res.status(401).json({
-      error: 'GitHub not connected'
-    });
-  }
-
-  try {
-    const response = await axios.get(
-      'https://api.github.com/user/repos',
-      {
-        headers: {
-          Authorization: `Bearer ${token}`
-        },
-        params: {
-          per_page: 10,
-          sort: 'updated',
-          type: 'owner'
-        }
-      }
-    );
-
-    const repos = response.data;
-
-    const repoResults = [];
-    const combinedTech = {};
-
-    const BATCH_SIZE = 10;
-
-    // Process repositories sequentially.
-    for (const repo of repos) {
-
-      // Check whether every resume skill is already source verified.
-      if (allSkillsSourceVerified(resumeSkills, combinedTech)) {
-        console.log(
-          'All resume skills are already source verified. Stopping repository analysis.'
-        );
-        break;
-      }
-
-      try {
-        const treeResponse = await axios.get(
-          `https://api.github.com/repos/${repo.owner.login}/${repo.name}/git/trees/${repo.default_branch}?recursive=1`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
-          }
+    const hasResumeSkills =
+        resumeSkills &&
+        Object.values(resumeSkills).some(
+            skills => Array.isArray(skills) && skills.length > 0
         );
 
-        const excludedDirs = new Set([
-          'node_modules',
-          'dist',
-          'build',
-          'coverage',
-          '.git',
-          '.next',
-          '.vite',
-          '.turbo',
-          '.cache',
-          'vendor',
-          'venv',
-          '.venv',
-          '__pycache__',
-          'target',
-          'out'
-        ]);
-
-        // Find package.json files.
-        const packageFiles = treeResponse.data.tree.filter((file) => {
-          const pathParts = file.path.split('/');
-
-          const isExcluded = pathParts.some((part) =>
-            excludedDirs.has(part)
-          );
-
-          const isPackageJson =
-            file.path === 'package.json' ||
-            file.path.endsWith('/package.json');
-
-          return (
-            isPackageJson &&
-            !isExcluded &&
-            file.type === 'blob'
-          );
+    if (!hasResumeSkills) {
+        return res.status(400).json({
+            error: 'Resume skills are required for repository analysis.'
         });
-
-        // Select eligible source files in priority order.
-        const sourceFiles = treeResponse.data.tree
-          .filter((file) =>
-            file.type === 'blob' &&
-            isEligibleSourceFile(file.path)
-          )
-          .sort(
-            (a, b) =>
-              getFilePriority(a.path) - getFilePriority(b.path)
-          );
-
-        console.log(
-          `Total eligible source files in ${repo.name}:`,
-          sourceFiles.length
-        );
-
-        // Collect dependency evidence.
-        const allTechnologies = await Promise.all(
-          packageFiles.map(async (file) => {
-            const blobResponse = await axios.get(
-              `https://api.github.com/repos/${repo.owner.login}/${repo.name}/git/blobs/${file.sha}`,
-              {
-                headers: {
-                  Authorization: `Bearer ${token}`
-                }
-              }
-            );
-
-            const packageJson = decodePackageJson(
-              blobResponse.data.content
-            );
-
-            const technologies = detectTechnologies(packageJson);
-
-            return technologies.map((tech) => ({
-              name: tech,
-              evidence: {
-                type: 'dependency',
-                source: file.path,
-                details: `${tech} is declared in ${file.path}`
-              }
-            }));
-          })
-        );
-
-        const technologies = allTechnologies.flat();
-
-        // Add dependency evidence to global technology evidence.
-        technologies.forEach(({ name, evidence }) => {
-          if (!combinedTech[name]) {
-            combinedTech[name] = {
-              repositories: []
-            };
-          }
-
-          let repository = combinedTech[name].repositories.find(
-            item =>
-              item.name === repo.name &&
-              item.owner === repo.owner.login
-          );
-
-          if (!repository) {
-            repository = {
-              name: repo.name,
-              owner: repo.owner.login,
-              evidence: []
-            };
-
-            combinedTech[name].repositories.push(repository);
-          }
-
-          repository.evidence.push(evidence);
-        });
-
-        let sourceTechnologies = [];
-        let analyzedSourceFiles = [];
-
-        // Process source files in batches of 10.
-        for (
-          let i = 0;
-          i < sourceFiles.length;
-          i += BATCH_SIZE
-        ) {
-          const batch = sourceFiles.slice(i, i + BATCH_SIZE);
-
-          console.log(
-            `Analyzing batch ${Math.floor(i / BATCH_SIZE) + 1} from ${repo.name}:`,
-            batch.map(file => file.path)
-          );
-
-          // Fetch current batch.
-          const sourceFilesWithContent = await Promise.all(
-            batch.map(async (file) => {
-              try {
-                const blobResponse = await axios.get(
-                  `https://api.github.com/repos/${repo.owner.login}/${repo.name}/git/blobs/${file.sha}`,
-                  {
-                    headers: {
-                      Authorization: `Bearer ${token}`
-                    }
-                  }
-                );
-
-                const content = Buffer.from(
-                  blobResponse.data.content,
-                  'base64'
-                ).toString('utf-8');
-
-                return {
-                  path: file.path,
-                  content
-                };
-
-              } catch (error) {
-                console.error(
-                  `Failed to fetch ${file.path}:`,
-                  error.message
-                );
-
-                return {
-                  path: file.path,
-                  content: null
-                };
-              }
-            })
-          );
-
-          analyzedSourceFiles.push(...batch);
-
-          // Detect technologies in current batch.
-          const batchTechnologies = sourceFilesWithContent.flatMap(
-            (file) => {
-              if (!file.content) return [];
-
-              const detectedTechnologies = detectSourceTechnologies(
-                file.content,
-                file.path
-              );
-
-              return detectedTechnologies.map((technology) => ({
-                name: technology,
-                evidence: {
-                  type: 'source_code',
-                  source: file.path,
-                  details: `${technology} is referenced in ${file.path}`
-                }
-              }));
-            }
-          );
-
-          // Preserve source evidence from previous batches.
-          sourceTechnologies.push(...batchTechnologies);
-
-          console.log(
-            `Source technologies found in batch ${Math.floor(i / BATCH_SIZE) + 1}:`,
-            batchTechnologies
-          );
-
-          // Add current batch evidence to global technology evidence.
-          batchTechnologies.forEach(({ name, evidence }) => {
-            if (!combinedTech[name]) {
-              combinedTech[name] = {
-                repositories: []
-              };
-            }
-
-            let repository = combinedTech[name].repositories.find(
-              item =>
-                item.name === repo.name &&
-                item.owner === repo.owner.login
-            );
-
-            if (!repository) {
-              repository = {
-                name: repo.name,
-                owner: repo.owner.login,
-                evidence: []
-              };
-
-              combinedTech[name].repositories.push(repository);
-            }
-
-            repository.evidence.push(evidence);
-          });
-
-          // Check all resume skills across all repositories.
-          const currentMatches = findSkillsToInvestigate(
-            resumeSkills,
-            combinedTech
-          );
-
-          console.log(
-            'Current skill statuses:',
-            currentMatches.map(result => ({
-              skill: result.skill,
-              status: result.status
-            }))
-          );
-
-          // Stop if every resume skill has source evidence.
-          if (
-            allSkillsSourceVerified(
-              resumeSkills,
-              combinedTech
-            )
-          ) {
-            console.log(
-              'All resume skills have source evidence across repositories. Stopping analysis.'
-            );
-
-            break;
-          }
-
-          console.log(
-            `Some skills still need source evidence. Checking the next batch in ${repo.name}.`
-          );
-        }
-
-        console.log(
-          `Retrieved ${
-            analyzedSourceFiles.filter(
-              file => file.content !== null
-            ).length
-          } source files from ${repo.name}`
-        );
-
-        // Save the processed repository.
-        repoResults.push({
-          repoName: repo.name,
-          owner: repo.owner.login,
-          sourceFiles: analyzedSourceFiles,
-          technologies,
-          sourceTechnologies
-        });
-
-      } catch (error) {
-        console.error(
-          `Failed on repo: ${repo.name}`,
-          error.response?.data?.message || error.message
-        );
-
-        repoResults.push({
-          repoName: repo.name,
-          owner: repo.owner.login,
-          sourceFiles: [],
-          technologies: [],
-          sourceTechnologies: []
-        });
-      }
     }
 
-    // Final skill matching across all processed repositories.
-    const skillMatches = findSkillsToInvestigate(
-      resumeSkills,
-      combinedTech
-    );
+    if (!token) {
+        return res.status(401).json({
+            error: 'GitHub not connected'
+        });
+    }
 
-    return res.json({
-      repositoriesAnalyzed: repoResults.length,
-      repositories: repoResults,
-      technologyEvidence: combinedTech,
-      skillMatches
-    });
+    try {
+        const repos = await fetchOwnedRepositories(token);
+        const repoResults = [];
 
-  } catch (error) {
-    console.error(
-      'Repository analysis failed:',
-      error.response?.data || error.message
-    );
+        // Process repositories in groups of five.
+        // At most two repositories run concurrently.
+        for (
+            let i = 0;
+            i < repos.length;
+            i += REPOSITORY_BATCH_SIZE
+        ) {
+            const batch = repos.slice(
+                i,
+                i + REPOSITORY_BATCH_SIZE
+            );
 
-    return res.status(500).json({
-      error: 'Failed to analyze repositories'
-    });
-  }
+            console.log(
+                `Processing repository batch ${Math.floor(i / REPOSITORY_BATCH_SIZE) + 1}`
+            );
+
+            const batchResults = await mapWithConcurrency(
+                batch,
+                REPOSITORY_CONCURRENCY,
+                repo => scanRepository(repo, token)
+            );
+
+            repoResults.push(...batchResults);
+        }
+
+        // Aggregate evidence after repository scans finish.
+        const combinedTech = {};
+
+        repoResults.forEach(repo => {
+            const allEvidence = [
+                ...repo.technologies,
+                ...repo.sourceTechnologies
+            ];
+
+            allEvidence.forEach(({ name, evidence }) => {
+                if (!combinedTech[name]) {
+                    combinedTech[name] = {
+                        repositories: []
+                    };
+                }
+
+                let repository = combinedTech[name].repositories.find(
+                    item =>
+                        item.name === repo.repoName &&
+                        item.owner === repo.owner
+                );
+
+                if (!repository) {
+                    repository = {
+                        name: repo.repoName,
+                        owner: repo.owner,
+                        evidence: []
+                    };
+
+                    combinedTech[name].repositories.push(repository);
+                }
+
+                repository.evidence.push(evidence);
+            });
+        });
+
+        const skillMatches = findSkillsToInvestigate(
+            resumeSkills,
+            combinedTech
+        );
+
+        const repositoriesSucceeded = repoResults.filter(
+            repo => repo.scanStatus === 'complete'
+        ).length;
+
+        const repositoriesPartial = repoResults.filter(
+            repo => repo.scanStatus === 'partial'
+        ).length;
+
+        const repositoriesFailed = repoResults.filter(
+            repo => repo.scanStatus === 'failed'
+        ).length;
+
+        const totals = repoResults.reduce(
+            (summary, repo) => {
+                Object.keys(summary).forEach(key => {
+                    summary[key] += repo.scanStats[key];
+                });
+
+                return summary;
+            },
+            {
+                sourceFilesSelected: 0,
+                sourceFilesFetched: 0,
+                sourceFilesFailed: 0,
+                dependencyFilesSelected: 0,
+                dependencyFilesFetched: 0,
+                dependencyFilesFailed: 0
+            }
+        );
+
+        const repositoryLimitReached =
+            repos.length >= REPOSITORY_LIMIT;
+
+        const scanComplete =
+            !repositoryLimitReached &&
+            repositoriesPartial === 0 &&
+            repositoriesFailed === 0;
+
+        return res.json({
+            // Existing response fields retained.
+            repositoriesAnalyzed: repoResults.length,
+            repositories: repoResults,
+            technologyEvidence: combinedTech,
+            skillMatches,
+
+            // New scan accounting.
+            scanSummary: {
+                repositoriesSelected: repos.length,
+                repositoriesSucceeded,
+                repositoriesPartial,
+                repositoriesFailed,
+                repositoryLimit: REPOSITORY_LIMIT,
+                repositoryLimitReached,
+                scanComplete,
+                ...totals
+            }
+        });
+
+    } catch (error) {
+        console.error(
+            'Repository analysis failed:',
+            error.response?.data || error.message
+        );
+
+        const statusCode = error.response?.status === 401
+            ? 401
+            : error.response?.status === 403
+                ? 403
+                : 500;
+
+        return res.status(statusCode).json({
+            error: statusCode === 403
+                ? 'GitHub API access limit or permissions prevented repository analysis'
+                : 'Failed to analyze repositories'
+        });
+    }
 });
 
 router.post('/github/logout', (req, res) => {
