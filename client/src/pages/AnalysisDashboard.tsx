@@ -1,4 +1,3 @@
-
 import { useState ,useEffect } from 'react'
 import SkillAnalysis from '../components/SkillAnalysis'
 import { FaGithub } from 'react-icons/fa'
@@ -47,6 +46,29 @@ function AnalysisDashboard({
     skill => skill.status === 'not_verified'
   ).length
 
+  // Treat a missing or unclear summary as "not complete".
+  const scanComplete = data.scanSummary?.scanComplete === true
+
+  // Build the reasons shown in the incomplete-scan banner.
+  const summary = data.scanSummary
+  const scanNotes: string[] = []
+
+  if (summary?.repositoryLimitReached) {
+    scanNotes.push(
+      `Only the ${summary.repositoryLimit} most recently updated repositories were included.`
+    )
+  }
+
+  const problemRepos = summary
+    ? summary.repositoriesPartial + summary.repositoriesFailed
+    : 0
+
+  if (summary && problemRepos > 0) {
+    scanNotes.push(
+      `${problemRepos} of ${summary.repositoriesSelected} repositories could not be fully scanned.`
+    )
+  }
+
   const totalFiles = data.repositories.reduce(
     (total, repo) => total + repo.sourceFiles.length,
     0
@@ -82,7 +104,7 @@ function AnalysisDashboard({
       background: 'bg-amber-500/10',
     },
     {
-      label: 'Unverified',
+      label: scanComplete ? 'Unverified' : 'Not fully checked',
       value: unverifiedSkills,
       icon: AlertCircle,
       color: 'text-red-400',
@@ -221,6 +243,19 @@ function AnalysisDashboard({
         {/* Dashboard Content */}
         <div className="p-8">
 
+          {/* Incomplete scan notice */}
+          {!scanComplete && (
+            <div className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4 text-sm">
+              <p className="font-medium text-amber-300">
+                This scan was not complete.
+              </p>
+              <p className="mt-1 text-amber-200/70">
+                {scanNotes.join(' ')} Skills marked "Not fully checked" may
+                exist in files that were not inspected.
+              </p>
+            </div>
+          )}
+
           {/* Summary Cards */}
           <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-8">
 
@@ -272,7 +307,10 @@ function AnalysisDashboard({
 
           {/* Skills Analysis */}
           {activeTab === 'Skills Analysis' && (
-            <SkillAnalysis skillMatches={data.skillMatches} />
+            <SkillAnalysis
+              skillMatches={data.skillMatches}
+              scanComplete={scanComplete}
+            />
           )}
 
           {/* Repositories */}
@@ -430,7 +468,7 @@ function AnalysisDashboard({
 
                 <div className="rounded-xl border border-slate-700 bg-slate-900 p-5">
                   <p className="text-sm text-slate-400">
-                    Unverified skills
+                    {scanComplete ? 'Unverified skills' : 'Not fully checked'}
                   </p>
 
                   <h3 className="mt-3 text-3xl font-bold text-slate-300">
@@ -438,7 +476,9 @@ function AnalysisDashboard({
                   </h3>
 
                   <p className="mt-2 text-xs text-slate-500">
-                    No matching evidence in inspected files
+                    {scanComplete
+                      ? 'No matching evidence in inspected files'
+                      : 'May exist in files that were not inspected'}
                   </p>
                 </div>
 
@@ -469,7 +509,7 @@ function AnalysisDashboard({
                     <span className="font-medium text-slate-300">
                       Unverified:
                     </span>
-                    {' '}No matching evidence was found in the files inspected. This does not establish that the candidate lacks the skill.
+                    {' '}No matching evidence was found in the files inspected. This does not establish that you lack the skill.
                   </li>
 
                 </ul>

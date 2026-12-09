@@ -18,9 +18,10 @@ import {
 
 
 interface SkillsAnalysisProps {
-  skillMatches : SkillMatch[]
+  skillMatches: SkillMatch[]
+  scanComplete: boolean
 }
-export default function SkillsAnalysis({skillMatches} : SkillsAnalysisProps){
+export default function SkillsAnalysis({ skillMatches, scanComplete }: SkillsAnalysisProps){
 
 const [searchQuery, setSearchQuery] = useState('')
 const [selectedCategory, setSelectedCategory] = useState('All categories')
@@ -102,7 +103,7 @@ return (
             const statusLabel = {
               source_verified: 'Source verified',
               dependency_only: 'Dependency only',
-              not_verified: 'Unverified',
+              not_verified: scanComplete ? 'Unverified' : 'Not fully checked',
             }[skill.status]
 
             const statusStyle = {
@@ -205,10 +206,9 @@ return (
                         </div>
                       ) : (
                         <p className="text-sm leading-relaxed text-gray-400">
-                          No matching evidence was found in the inspected
-                          repository files. This does not mean you lack this
-                          skill; it means the analysis could not verify it
-                          from the files inspected.
+                          {scanComplete
+                            ? 'No matching evidence was found in the inspected repository files. This does not mean you lack this skill; it means the analysis could not verify it from the files inspected.'
+                            : 'The scan was incomplete, so this skill may exist in files or repositories that were not inspected. This does not mean you lack it.'}
                         </p>
                       )}
                     </td>

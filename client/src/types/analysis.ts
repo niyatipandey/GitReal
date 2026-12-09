@@ -41,4 +41,15 @@ export interface AnalysisResult {
   repositories: Repository[]
   technologyEvidence: Record<string, unknown>
   skillMatches: SkillMatch[]
+  scanSummary?: ScanSummary
+}
+
+export interface ScanSummary {
+  repositoriesSelected: number;
+  repositoriesSucceeded: number;
+  repositoriesPartial: number;
+  repositoriesFailed: number;
+  repositoryLimit: number;
+  repositoryLimitReached: boolean;
+  scanComplete: boolean;
 }

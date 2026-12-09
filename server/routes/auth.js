@@ -309,7 +309,7 @@ router.get('/github', (req, res) => {
 
     const params = new URLSearchParams({
       client_id: process.env.GITHUB_CLIENT_ID,
-      scope: 'read:user,public_repo',
+      scope: 'read:user',
       state
     });
 
@@ -442,80 +442,6 @@ router.get('/github/repos', async (req, res) => {
 
     res.status(500).json({
       error: 'Failed to fetch GitHub repositories'
-    });
-  }
-});
-
-router.get('/github/repo/tree', async (req, res) => {
-  const token = req.session.githubAccessToken;
-
-  if (!token) {
-    return res.status(401).json({
-      error: 'GitHub not connected'
-    });
-  }
-
-  const { owner, repo } = req.query;
-
-  if (!owner || !repo) {
-    return res.status(400).json({
-      error: 'owner and repo are required'
-    });
-  }
-
-  try {
-    const treeResponse = await axios.get(
-      `https://api.github.com/repos/${owner}/${repo}/git/trees/main?recursive=1`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      }
-    );
-
-    const packageFile = treeResponse.data.tree.filter(
-      file =>
-        file.path === 'package.json' ||
-        file.path.endsWith('/package.json')
-    );
-
-    if (packageFile.length === 0) {
-      return res.json({
-        message: 'No package.json found'
-      });
-    }
-
-    const allTechnologies = await Promise.all(
-      packageFile.map(async (file) => {
-        const blobResponse = await axios.get(
-          `https://api.github.com/repos/${owner}/${repo}/git/blobs/${file.sha}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
-          }
-        );
-
-        const packageJson = decodePackageJson(
-          blobResponse.data.content
-        );
-
-        return detectTechnologies(packageJson,sourceFiles);
-      })
-    );
-
-    const technologies = [...new Set(allTechnologies.flat())];
-
-    return res.json({ technologies });
-
-  } catch (error) {
-    console.error(
-      'Repository tree analysis failed:',
-      error.response?.data || error.message
-    );
-
-    return res.status(error.response?.status || 500).json({
-      error: 'Failed to analyze repository tree'
     });
   }
 });
