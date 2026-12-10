@@ -73,6 +73,9 @@ function AnalysisDashboard({
     (total, repo) => total + repo.sourceFiles.length,
     0
   )
+  const repoOwners: Record<string, string> = Object.fromEntries(
+    data.repositories.map(repo => [repo.repoName, repo.owner])
+  )
 
   const tabs = [
     'Skills Analysis',
@@ -306,10 +309,12 @@ function AnalysisDashboard({
           </div>
 
           {/* Skills Analysis */}
+          
           {activeTab === 'Skills Analysis' && (
             <SkillAnalysis
               skillMatches={data.skillMatches}
               scanComplete={scanComplete}
+              repoOwners={repoOwners}
             />
           )}
 

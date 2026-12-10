@@ -3,6 +3,7 @@ export interface EvidenceItem {
   source: string
   details: string
   repository: string
+  implied?: boolean
 }
 
 export interface SkillRepository {

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { SkillMatch } from "../types/analysis";
+import type { SkillMatch ,EvidenceItem } from "../types/analysis";
 import {Fragment} from 'react'
+
 import {
   LayoutDashboard,
   Code2,
@@ -16,12 +17,166 @@ import {
 } from 'lucide-react'
 
 
-
 interface SkillsAnalysisProps {
   skillMatches: SkillMatch[]
   scanComplete: boolean
+  repoOwners?: Record<string, string>
 }
-export default function SkillsAnalysis({ skillMatches, scanComplete }: SkillsAnalysisProps){
+
+const PREVIEW_COUNT = 3
+
+function plural(count: number, word: string) {
+  return `${count} ${word}${count === 1 ? '' : 's'}`
+}
+
+function EvidenceFileLink({
+  owner,
+  repo,
+  path,
+}: {
+  owner?: string
+  repo: string
+  path: string
+}) {
+  const className = 'break-all font-mono text-xs text-blue-400'
+
+  if (!owner) {
+    return <span className={className}>{path}</span>
+  }
+
+  const encodedPath = path.split('/').map(encodeURIComponent).join('/')
+  const url = `https://github.com/${owner}/${repo}/blob/HEAD/${encodedPath}`
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`${className} hover:underline`}
+    >
+      {path}
+    </a>
+  )
+}
+
+const isConfigFile = (path: string) =>
+  /(^|\/)[^/]*\.config\.[cm]?[jt]s$|(^|\/)\.[\w-]*rc\.[cm]?js$/.test(path)
+
+function EvidenceGroups({
+  evidence,
+  repoOwners,
+}: {
+  evidence: EvidenceItem[]
+  repoOwners: Record<string, string>
+}) {
+  const [expandedRepos, setExpandedRepos] = useState<Record<string, boolean>>({})
+
+  const byRepository = new Map<string, EvidenceItem[]>()
+
+  for (const item of evidence) {
+    const items = byRepository.get(item.repository) ?? []
+    items.push(item)
+    byRepository.set(item.repository, items)
+  }
+
+  // Repositories with the most evidence first.
+  const groups = [...byRepository.entries()].sort(
+    (a, b) => b[1].length - a[1].length
+  )
+
+  return (
+    <div className="space-y-4">
+      {groups.map(([repository, items]) => {
+        // Source-code evidence before dependency evidence.
+        const sorted = [...items].sort(
+          (a, b) =>
+            Number(b.type === 'source_code') - Number(a.type === 'source_code') ||
+            Number(isConfigFile(a.source)) - Number(isConfigFile(b.source))
+        )
+
+        const sourceCount = items.filter(
+          item => item.type === 'source_code'
+        ).length
+        const dependencyCount = items.length - sourceCount
+
+        const isExpanded = expandedRepos[repository] === true
+        const visible = isExpanded ? sorted : sorted.slice(0, PREVIEW_COUNT)
+        const hiddenCount = sorted.length - visible.length
+
+        return (
+          <div
+            key={repository}
+            className="rounded-lg border border-white/10 bg-[#111820] p-4"
+          >
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-medium text-white">{repository}</span>
+
+              <span className="text-xs text-gray-500">
+                {[
+                  sourceCount > 0 ? plural(sourceCount, 'source file') : null,
+                  dependencyCount > 0
+                    ? plural(dependencyCount, 'dependency file')
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </div>
+
+            <ul className="space-y-2">
+              {visible.map((item, index) => (
+                <li
+                  key={`${item.source}-${index}`}
+                  title={item.details}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs ${
+                      item.type === 'source_code'
+                        ? 'bg-emerald-500/10 text-emerald-400'
+                        : 'bg-amber-500/10 text-amber-400'
+                    }`}
+                  >
+                    {item.type === 'source_code' ? 'Source code' : 'Dependency'}
+                  </span>
+
+                  {item.implied && (
+                    <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-xs text-blue-400">
+                      Implied
+                    </span>
+                  )}
+
+                  <EvidenceFileLink
+                    owner={repoOwners[repository]}
+                    repo={repository}
+                    path={item.source}
+                  />
+                </li>
+              ))}
+            </ul>
+
+            {sorted.length > PREVIEW_COUNT && (
+              <button
+                type="button"
+                onClick={() =>
+                  setExpandedRepos(current => ({
+                    ...current,
+                    [repository]: !isExpanded,
+                  }))
+                }
+                className="mt-3 text-xs font-medium text-gray-400 transition hover:text-white"
+              >
+                {isExpanded ? 'Show fewer' : `Show ${hiddenCount} more`}
+              </button>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export default function SkillsAnalysis({ skillMatches, scanComplete ,repoOwners ={} }: SkillsAnalysisProps){
 
 const [searchQuery, setSearchQuery] = useState('')
 const [selectedCategory, setSelectedCategory] = useState('All categories')
@@ -90,7 +245,7 @@ return (
             <th className="px-4 py-3 font-medium">Category</th>
             <th className="px-4 py-3 font-medium">Status</th>
             <th className="px-4 py-3 font-medium">Repositories</th>
-            <th className="px-4 py-3 font-medium">Evidence</th>
+            <th className="px-4 py-3 font-medium">Files</th>
             <th className="px-4 py-3"></th>
           </tr>
         </thead>
@@ -131,6 +286,7 @@ return (
                       {statusLabel}
                     </span>
                   </td>
+                  
 
                   <td className="px-4 py-4 text-gray-300">
                     {skill.repositories.length}
@@ -170,40 +326,7 @@ return (
                       </h3>
 
                       {skill.evidence.length > 0 ? (
-                        <div className="space-y-3">
-                          {skill.evidence.map((evidence, index) => (
-                            <div
-                              key={`${evidence.repository}-${evidence.source}-${index}`}
-                              className="rounded-lg border border-white/10 bg-[#111820] p-4"
-                            >
-                              <div className="mb-2 flex flex-wrap items-center gap-2">
-                                <span className="font-medium text-white">
-                                  {evidence.repository}
-                                </span>
-
-                                <span
-                                  className={`rounded-full px-2 py-0.5 text-xs ${
-                                    evidence.type === 'source_code'
-                                      ? 'bg-emerald-500/10 text-emerald-400'
-                                      : 'bg-amber-500/10 text-amber-400'
-                                  }`}
-                                >
-                                  {evidence.type === 'source_code'
-                                    ? 'Source code'
-                                    : 'Dependency'}
-                                </span>
-                              </div>
-
-                              <p className="mb-1 break-all font-mono text-xs text-blue-400">
-                                {evidence.source}
-                              </p>
-
-                              <p className="text-sm text-gray-400">
-                                {evidence.details}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
+                        <EvidenceGroups evidence={skill.evidence} repoOwners={repoOwners} />
                       ) : (
                         <p className="text-sm leading-relaxed text-gray-400">
                           {scanComplete

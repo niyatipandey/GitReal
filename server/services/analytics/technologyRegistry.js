@@ -507,8 +507,15 @@ function normalizeTechnologyName(name) {
 
   return TECHNOLOGY_LOOKUP[normalized] || name.trim();
 }
+const IMPLIED_BY = {
+  'MongoDB': ['Mongoose'],
+  'Node.js': ['Express.js'],
+  'React': ['React Router', 'Next.js', 'Material UI', 'Ant Design', 'Recharts']
+};
 
 module.exports = {
   TECHNOLOGY_REGISTRY,
-  normalizeTechnologyName
+  normalizeTechnologyName,
+  IMPLIED_BY
 };
+
