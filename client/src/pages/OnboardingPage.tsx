@@ -179,7 +179,7 @@ function OnboardingPage({
               className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-3 text-sm font-semibold text-[#06130F] transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {loading
-                ? 'Uploading resume...'
+                ? 'Extracting skills...'
                 : skills
                   ? 'Upload again'
                   : 'Extract Resume Skills'}
@@ -446,6 +446,46 @@ function OnboardingPage({
         <footer className="border-t border-white/[0.07] py-6 text-center text-xs text-slate-600">
           GitReal · Your code. Your skills. Your story.
         </footer>
+
+        {/* Resume extraction loading overlay */}
+        {loading && (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#070B10]/90 px-5 backdrop-blur-md"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="flex w-full max-w-md flex-col items-center rounded-3xl border border-emerald-500/20 bg-[#111820] px-8 py-12 text-center shadow-2xl shadow-emerald-500/10">
+              {/* Animated document scanner */}
+              <div className="relative flex h-28 w-28 items-center justify-center">
+                <div className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-r-emerald-400/40 border-t-emerald-400" />
+
+                <div className="absolute inset-3 animate-pulse rounded-full bg-emerald-500/10" />
+
+                <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+                  <FileText size={32} className="animate-pulse" />
+                </div>
+              </div>
+
+              <h2 className="mt-8 text-2xl font-bold text-white">
+                Understanding your skills
+              </h2>
+
+              <p className="mt-3 max-w-xs text-sm leading-6 text-slate-400">
+                Reading your resume and identifying the technical skills
+                you want to explore across your GitHub repositories.
+              </p>
+
+              {/* Indeterminate progress indicator; not a percentage */}
+              <div className="mt-8 h-1.5 w-full overflow-hidden rounded-full bg-slate-700">
+                <div className="h-full w-1/3 animate-[loading_1.5s_ease-in-out_infinite] rounded-full bg-emerald-400" />
+              </div>
+
+              <p className="mt-4 text-xs tracking-widest text-emerald-400">
+                GITREAL · EXTRACTING SKILLS
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Analysis loading overlay */}
         {analyzing && (

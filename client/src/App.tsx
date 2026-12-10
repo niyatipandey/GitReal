@@ -1,7 +1,11 @@
-import { useState , useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import AnalysisDashboard from './pages/AnalysisDashboard'
 import type { AnalysisResult } from './types/analysis'
 import OnboardingPage from './pages/OnboardingPage'
+
+// Locally this falls back to the backend on port 5000.
+// In production we set VITE_API_URL=/api, so requests go through the Vercel rewrite.
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000'
 
 function App() {
   const [resume, setResume] = useState<File | null>(null)
@@ -13,7 +17,7 @@ function App() {
   const [analysisData, setAnalysisData] = useState<AnalysisResult | null>(null)
 
   function handleConnectGitHub() {
-    window.location.href = 'http://localhost:5000/auth/github'
+    window.location.href = `${API_URL}/auth/github`
   }
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -23,6 +27,7 @@ function App() {
       setResume(file)
     }
   }
+
   async function handleUpload() {
     if (!resume) {
       setError('Please select a resume PDF first.')
@@ -36,9 +41,10 @@ function App() {
       setLoading(true)
       setError('')
 
-      const response = await fetch('http://localhost:5000/resume/upload', {
+      const response = await fetch(`${API_URL}/resume/upload`, {
         method: 'POST',
         body: formData,
+        credentials: 'include'
       })
 
       const data = await response.json()
@@ -46,7 +52,7 @@ function App() {
       if (!response.ok) {
         throw new Error(data.error || 'Resume upload failed.')
       }
-      console.log(data.skills)
+
       setSkills(data.skills)
     } catch (err) {
       setError(
@@ -56,15 +62,13 @@ function App() {
       setLoading(false)
     }
   }
+
   async function handleLogout() {
     try {
-      const response = await fetch(
-        'http://localhost:5000/auth/github/logout',
-        {
-          method: 'POST',
-          credentials: 'include',
-        }
-      )
+      const response = await fetch(`${API_URL}/auth/github/logout`, {
+        method: 'POST',
+        credentials: 'include',
+      })
 
       const data = await response.json()
 
@@ -78,7 +82,6 @@ function App() {
       setSkills(null)
       setResume(null)
       setError('')
-
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Something went wrong.'
@@ -88,12 +91,9 @@ function App() {
 
   async function checkGitHubConnection() {
     try {
-      const response = await fetch(
-        'http://localhost:5000/auth/github/user',
-        {
-          credentials: 'include'
-        }
-      )
+      const response = await fetch(`${API_URL}/auth/github/user`, {
+        credentials: 'include'
+      })
 
       if (!response.ok) {
         setGithubUser(null)
@@ -102,7 +102,6 @@ function App() {
 
       const data = await response.json()
       setGithubUser(data)
-
     } catch (err) {
       console.error('GitHub connection check failed:', err)
       setGithubUser(null)
@@ -113,50 +112,37 @@ function App() {
     checkGitHubConnection()
   }, [])
 
-
   async function handleGitHubAnalysis() {
-    if (!skills) return;
+    if (!skills) return
 
     try {
-      setAnalyzing(true);
-      setError('');
+      setAnalyzing(true)
+      setError('')
 
-      const response = await fetch(
-        'http://localhost:5000/auth/github/analyze',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          credentials: 'include',
-          body: JSON.stringify({
-            resumeSkills: skills
-          })
-        }
-      );
+      const response = await fetch(`${API_URL}/auth/github/analyze`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          resumeSkills: skills
+        })
+      })
 
-      const data = await response.json();
+      const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.error || 'Repository analysis failed.');
+        throw new Error(data.error || 'Repository analysis failed.')
       }
-      setAnalysisData(data)
-      console.log('Github data',data);
-      console.log(
-  'FINAL GROQ MATCH:',
-  JSON.stringify(
-    data.skillMatches.find((skill: any) => skill.skill === 'Groq API'),
-    null,
-    2
-  )
-)
 
+      setAnalysisData(data)
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Something went wrong.'
-      );
+      )
     } finally {
-      setAnalyzing(false);
+      setAnalyzing(false)
     }
   }
 
@@ -170,7 +156,6 @@ function App() {
       />
     )
   }
-
 
   return (
     <OnboardingPage
@@ -189,4 +174,3 @@ function App() {
 }
 
 export default App
-

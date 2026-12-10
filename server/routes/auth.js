@@ -2,9 +2,6 @@ const express = require('express');
 const axios = require('axios');
 const router = express.Router();
 const crypto = require('crypto');
-const languageAnalyse = require('../services/analytics/languageAnalysis')
-const {getLanguageFromFile,getLanguagesFromFiles} = require('../services/analytics/fileLanguage');
-const languageRecency = require('../services/analytics/languageRecency');
 const decodePackageJson = require('../services/analytics/packageAnalysis');
 const detectTechnologies = require('../services/analytics/technologyDetection');
 const detectSourceTechnologies = require('../services/analytics/sourceAnalysis');
@@ -45,17 +42,17 @@ async function mapWithConcurrency(items, concurrency, worker) {
 async function fetchOwnedRepositories(token) {
     const repositories = [];
 
+    // Keep going until we have MORE than the limit, so we can tell
+    // "exactly 20 repos" apart from "more than 20 repos"
     for (
         let page = 1;
-        repositories.length < REPOSITORY_LIMIT;
+        repositories.length <= REPOSITORY_LIMIT;
         page++
     ) {
         const response = await axios.get(
             'https://api.github.com/user/repos',
             {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                },
+                headers: { Authorization: `Bearer ${token}` },
                 params: {
                     per_page: REPOSITORY_PAGE_SIZE,
                     page,
@@ -72,9 +69,11 @@ async function fetchOwnedRepositories(token) {
         }
     }
 
-    return repositories.slice(0, REPOSITORY_LIMIT);
+    return {
+        repositories: repositories.slice(0, REPOSITORY_LIMIT),
+        limitReached: repositories.length > REPOSITORY_LIMIT
+    };
 }
-
 
 async function scanRepository(repo, token) {
     const owner = repo.owner.login;
@@ -358,8 +357,8 @@ router.get('/github/callback', async (req, res) => {
         });
       }
 
-      res.redirect('http://localhost:5173');
-    });
+    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').split(',')[0].trim();
+    res.redirect(frontendUrl);    });
 
   } catch (error) {
     console.error('GitHub OAuth error:', error.response?.data || error.message);
@@ -400,52 +399,6 @@ router.get('/github/user', async (req, res) => {
   }
 });
 
-router.get('/github/repos', async (req, res) => {
-  const token = req.session.githubAccessToken;
-
-  if (!token) {
-    return res.status(401).json({
-      error: 'GitHub not connected'
-    });
-  }
-
-  try {
-    const response = await axios.get(
-      'https://api.github.com/user/repos',
-      {
-        headers: {
-          Authorization: `Bearer ${token}`
-        },
-        params: {
-          per_page: 100,
-          sort: 'updated',
-          type: 'public'
-        }
-      }
-    );
-
-    const repos = response.data.map((repo) => ({
-      name: repo.name,
-      language: repo.language,
-      updated_at: repo.updated_at,
-      html_url: repo.html_url,
-      description: repo.description,
-      fork: repo.fork
-    }));
-
-    const languageCount = languageAnalyse(repos);
-
-    res.json({ repos, languageCount });
-
-  } catch (error) {
-    console.error('GitHub repositories request failed:', error.message);
-
-    res.status(500).json({
-      error: 'Failed to fetch GitHub repositories'
-    });
-  }
-});
-
 
 router.post('/github/analyze', async (req, res) => {
     const token = req.session.githubAccessToken;
@@ -470,7 +423,8 @@ router.post('/github/analyze', async (req, res) => {
     }
 
     try {
-        const repos = await fetchOwnedRepositories(token);
+        const { repositories: repos, limitReached: repositoryLimitReached } =
+        await fetchOwnedRepositories(token);
         const repoResults = [];
 
         // Process repositories in groups of five.
@@ -568,9 +522,6 @@ router.post('/github/analyze', async (req, res) => {
                 dependencyFilesFailed: 0
             }
         );
-
-        const repositoryLimitReached =
-            repos.length >= REPOSITORY_LIMIT;
 
         const scanComplete =
             !repositoryLimitReached &&

@@ -2,6 +2,7 @@
 const express = require('express');
 const multer = require('multer');
 const { PDFParse } = require('pdf-parse');
+const MAX_RESUME_CHARS = 20000;
 
 const extractSkillsFromResume = require('../services/ai/skillExtraction');
 
@@ -22,6 +23,13 @@ const upload = multer({
 });
 
 router.post('/upload', (req, res) => {
+    if (!req.session.githubAccessToken) {
+        return res.status(401).json({
+            error: 'Connect GitHub before uploading a resume',
+            code: 'NOT_AUTHENTICATED'
+        });
+    }
+
     upload.single('resume')(req, res, async (uploadError) => {
         if (uploadError instanceof multer.MulterError) {
             if (uploadError.code === 'LIMIT_FILE_SIZE') {
@@ -72,6 +80,13 @@ router.post('/upload', (req, res) => {
             const result = await parser.getText();
             const resumeText = result.text;
 
+            if (resumeText.length > MAX_RESUME_CHARS) {
+                return res.status(413).json({
+                    error: 'This resume is too long to process. Please upload a shorter version.',
+                    code: 'RESUME_TOO_LONG'
+                });
+            }
+
             if (
                 typeof resumeText !== 'string' ||
                 !resumeText.trim()
@@ -92,10 +107,10 @@ router.post('/upload', (req, res) => {
                 code: error.code
             });
 
-            const statusCode = error.statusCode || 500;
+            const isKnownError = typeof error.statusCode === 'number';
 
-            return res.status(statusCode).json({
-                error: error.message || 'Resume processing failed',
+            return res.status(isKnownError ? error.statusCode : 500).json({
+                error: isKnownError ? error.message : 'Resume processing failed',
                 code: error.code || 'RESUME_PROCESSING_ERROR'
             });
 
