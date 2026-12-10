@@ -121,10 +121,7 @@ function OnboardingPage({
           </h2>
 
           <p className="mx-auto mt-6 max-w-2xl text-base leading-7 text-slate-400 sm:text-lg">
-            Your resume lists the technologies you know. Your GitHub
-            gives people a place to explore your work. GitReal connects
-            the skills on your resume with evidence in your repositories,
-            helping you understand where your listed skills appear in your own public code..
+            Your resume lists the technologies you know. GitReal connects those skills with evidence in your repositories, helping you understand where they appear in your own public code.
           </p>
         </section>
 
