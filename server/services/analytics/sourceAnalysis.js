@@ -46,8 +46,14 @@ const SOURCE_PATTERNS = [
     extensions: ['.js', '.jsx', '.ts', '.tsx'],
     patterns: [
       /\bfrom\s*['"]react['"]/,
-      /\brequire\s*\(\s*['"]react['"]\s*\)/,
-      /<\s*[A-Z][A-Za-z0-9.]*(?:\s|\/|>)/ 
+      /\brequire\s*\(\s*['"]react['"]\s*\)/
+    ]
+  },
+  {
+    technology: 'React',
+    extensions: ['.jsx', '.tsx'],
+    patterns: [
+      /(?<![\w$])<[A-Z][A-Za-z0-9.]*(?=[\s/>])/
     ]
   },
   {
@@ -63,8 +69,7 @@ const SOURCE_PATTERNS = [
     extensions: ['.js', '.jsx', '.ts', '.tsx'],
     patterns: [
       /\bfrom\s*['"]react-router(?:-dom)?['"]/,
-      /\brequire\s*\(\s*['"]react-router(?:-dom)?['"]\s*\)/,
-      /\b(BrowserRouter|HashRouter|MemoryRouter|Routes|Route|useNavigate|useLocation)\b/
+      /\brequire\s*\(\s*['"]react-router(?:-dom)?['"]\s*\)/
     ]
   },
   {
@@ -80,6 +85,7 @@ const SOURCE_PATTERNS = [
   {
     technology: 'Node.js',
     extensions: ['.js', '.ts', '.mjs', '.cjs'],
+    excludeFiles: [/\.config\.[cm]?[jt]s$/, /^\.[\w-]*rc\.[cm]?js$/],
     patterns: [
       /\bfrom\s*['"]node:[^'"]+['"]/,
       /\brequire\s*\(\s*['"](?:node:)?(?:fs|path|http|https|os|crypto|events|stream|child_process)['"]\s*\)/,
@@ -160,16 +166,14 @@ const SOURCE_PATTERNS = [
     extensions: ['.js', '.jsx', '.ts', '.tsx'],
     patterns: [
       /\bfrom\s*['"]@supabase\/supabase-js['"]/,
-      /\brequire\s*\(\s*['"]@supabase\/supabase-js['"]\s*\)/,
-      /\bcreateClient\s*\(/
+      /\brequire\s*\(\s*['"]@supabase\/supabase-js['"]\s*\)/
     ]
   },
   {
     technology: 'Tailwind CSS',
     extensions: ['.html', '.htm', '.jsx', '.tsx', '.js', '.ts'],
     patterns: [
-      /\bclassName\s*=\s*["'][^"']*(?:flex|grid|items-center|justify-center|text-|bg-|p-|m-|rounded)/,
-      /\bclass\s*=\s*["'][^"']*(?:flex|grid|items-center|justify-center|text-|bg-|p-|m-|rounded)/
+      /\bclass(?:Name)?\s*=\s*["'`{][^"'`]*\b(?:bg|text|border)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/
     ]
   },
   {
@@ -403,11 +407,13 @@ function detectSourceTechnologies(content, filePath = '') {
   }
 
   // Detect frameworks and libraries using language-specific patterns.
+  const baseName = path.basename(filePath);
+
   for (const detector of SOURCE_PATTERNS) {
-    if (
-      detector.extensions.includes(extension) &&
-      detector.patterns.some(pattern => pattern.test(content))
-    ) {
+    if (!detector.extensions.includes(extension)) continue;
+    if (detector.excludeFiles?.some(re => re.test(baseName))) continue;
+
+    if (detector.patterns.some(pattern => pattern.test(content))) {
       technologies.add(detector.technology);
     }
   }
