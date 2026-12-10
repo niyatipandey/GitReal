@@ -151,37 +151,34 @@ function App() {
     }
   }
 
-  if (analysisData) {
-    
-    return (
-      <>
-        {analysisData ? (
-          <AnalysisDashboard
-            data={analysisData}
-            githubUser={githubUser}
-            skills={skills}
-            onLogout={handleLogout}
-          />
-        ) : (
-          <OnboardingPage
-            resume={resume}
-            loading={loading}
-            error={error}
-            skills={skills}
-            githubUser={githubUser}
-            analyzing={analyzing}
-            onFileChange={handleFileChange}
-            onUpload={handleUpload}
-            onAnalyze={handleGitHubAnalysis}
-            onConnectGitHub={handleConnectGitHub}
-          />
-        )}
+  return (
+    <>
+      {analysisData ? (
+        <AnalysisDashboard
+          data={analysisData}
+          githubUser={githubUser}
+          skills={skills}
+          onLogout={handleLogout}
+        />
+      ) : (
+        <OnboardingPage
+          resume={resume}
+          loading={loading}
+          error={error}
+          skills={skills}
+          githubUser={githubUser}
+          analyzing={analyzing}
+          onFileChange={handleFileChange}
+          onUpload={handleUpload}
+          onAnalyze={handleGitHubAnalysis}
+          onConnectGitHub={handleConnectGitHub}
+        />
+      )}
 
-        <Analytics />
-        <SpeedInsights />
-      </>
-    )
-  }
+      <Analytics />
+      <SpeedInsights />
+    </>
+  )
 }
 
 export default App
