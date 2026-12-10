@@ -124,7 +124,7 @@ function OnboardingPage({
             Your resume lists the technologies you know. Your GitHub
             gives people a place to explore your work. GitReal connects
             the skills on your resume with evidence in your repositories,
-            helping you understand what others can discover about your code.
+            helping you understand where your listed skills appear in your own public code..
           </p>
         </section>
 
