@@ -1,20 +1,10 @@
-import { useState } from "react";
-import type { SkillMatch ,EvidenceItem } from "../types/analysis";
-import {Fragment} from 'react'
 
+import { useState, Fragment } from "react";
+import type { SkillMatch, EvidenceItem } from "../types/analysis";
 import {
-  LayoutDashboard,
-  Code2,
-  FolderGit2,
-  FileText,
-  ChartNoAxesCombined,
   Search,
-  Bell,
-  CheckCircle2,
-  AlertCircle,
-  Layers3,
   ChevronDown,
-} from 'lucide-react'
+} from "lucide-react";
 
 
 interface SkillsAnalysisProps {
