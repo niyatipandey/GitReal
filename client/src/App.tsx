@@ -7,7 +7,9 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 
 // Locally this falls back to the backend on port 5000.
 // In production we set VITE_API_URL=/api, so requests go through the Vercel rewrite.
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000'
+const API_URL = (
+  import.meta.env.VITE_API_URL ?? 'http://localhost:5000'
+).replace(/\/+$/, '')
 
 function App() {
   
