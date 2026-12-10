@@ -109,7 +109,7 @@ function OnboardingPage({
         <section className="mx-auto max-w-3xl pb-12 pt-5 text-center sm:pt-15">
           <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/[0.08] px-4 py-2 text-xs font-medium text-emerald-400">
             <Sparkles size={13} />
-            Understand your public GitHub footprint
+            Your resume, meet your repos
           </div>
 
           <h2 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
