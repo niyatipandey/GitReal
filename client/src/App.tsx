@@ -2,12 +2,15 @@ import { useState, useEffect } from 'react'
 import AnalysisDashboard from './pages/AnalysisDashboard'
 import type { AnalysisResult } from './types/analysis'
 import OnboardingPage from './pages/OnboardingPage'
+import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 
 // Locally this falls back to the backend on port 5000.
 // In production we set VITE_API_URL=/api, so requests go through the Vercel rewrite.
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000'
 
 function App() {
+  
   const [resume, setResume] = useState<File | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -147,30 +150,36 @@ function App() {
   }
 
   if (analysisData) {
+    
     return (
-      <AnalysisDashboard
-        data={analysisData}
-        githubUser={githubUser}
-        skills={skills}
-        onLogout={handleLogout}
-      />
+      <>
+        {analysisData ? (
+          <AnalysisDashboard
+            data={analysisData}
+            githubUser={githubUser}
+            skills={skills}
+            onLogout={handleLogout}
+          />
+        ) : (
+          <OnboardingPage
+            resume={resume}
+            loading={loading}
+            error={error}
+            skills={skills}
+            githubUser={githubUser}
+            analyzing={analyzing}
+            onFileChange={handleFileChange}
+            onUpload={handleUpload}
+            onAnalyze={handleGitHubAnalysis}
+            onConnectGitHub={handleConnectGitHub}
+          />
+        )}
+
+        <Analytics />
+        <SpeedInsights />
+      </>
     )
   }
-
-  return (
-    <OnboardingPage
-      resume={resume}
-      loading={loading}
-      error={error}
-      skills={skills}
-      githubUser={githubUser}
-      analyzing={analyzing}
-      onFileChange={handleFileChange}
-      onUpload={handleUpload}
-      onAnalyze={handleGitHubAnalysis}
-      onConnectGitHub={handleConnectGitHub}
-    />
-  )
 }
 
 export default App
