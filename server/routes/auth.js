@@ -38,6 +38,7 @@ async function mapWithConcurrency(items, concurrency, worker) {
 
     return results;
 }
+const startedAt = Date.now();
 
 async function fetchOwnedRepositories(token) {
     const repositories = [];
@@ -544,6 +545,7 @@ router.post('/github/analyze', async (req, res) => {
                 repositoryLimit: REPOSITORY_LIMIT,
                 repositoryLimitReached,
                 scanComplete,
+                durationMs: Date.now() - startedAt,
                 ...totals
             }
         });
