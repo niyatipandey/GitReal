@@ -1,183 +1,135 @@
 # GitReal
 
-**Does the candidate's GitHub provide evidence for the skills listed on their resume?**
+**See where your resume skills show up in your own GitHub code.**
 
-GitReal is a recruiter-focused GitHub repository intelligence tool that helps connect the technical skills claimed on a candidate's resume with evidence found in their GitHub repositories.
+GitReal is a tool for developers. You connect your GitHub account, upload your resume, and GitReal maps each skill on the resume to the files in your public repositories where that technology actually appears. Every result links to the exact file on GitHub, so you can see the evidence and click through to it.
 
-Instead of relying solely on a list of technologies on a resume, GitReal helps recruiters investigate which skills are supported by repository-level evidence, which repositories provide that evidence, and where evidence is limited or unavailable.
+**Live demo:** [https://git-real-blond.vercel.app/]
 
-The goal is to make technical screening more evidence-based, transparent, and easier to investigate.
-
-🚧 **Currently in development.** GitReal is being built incrementally, starting with resume processing and skill extraction before expanding into repository analysis and evidence-based reporting.
-
-## 🎯 The Problem
-
-A candidate's resume might list React, Node.js, MongoDB, Python, and AWS.
-
-But how can a recruiter investigate those claims using the candidate's public GitHub repositories?
-
-Manually reviewing repositories takes time. A technology appearing in a repository's dependencies doesn't necessarily mean the candidate has demonstrated meaningful use of it, and a missing signal doesn't necessarily mean the candidate lacks that skill.
-
-GitReal aims to make this investigation easier by connecting resume-listed skills to relevant repository evidence.
-
-## 🔍 How It Works
-
-The intended workflow is:
-
-1. **Provide a candidate's resume** — Upload a PDF resume.
-2. **Extract technical skills** — Use an LLM to identify skills and group them into categories.
-3. **Review the extracted skills** — Allow the recruiter to verify or correct the extracted information.
-4. **Connect GitHub repositories** — Access the candidate's public repository data through GitHub integration.
-5. **Map skills to repositories** — Identify relevant repositories for each resume-listed skill.
-6. **Inspect repository evidence** — Examine dependency metadata and relevant source files to understand how a technology appears in a repository.
-7. **Generate an evidence report** — Present the supporting repositories, observed signals, and limitations for each skill.
-
-The objective is not to produce another candidate score. It is to help recruiters understand what the available evidence does and does not support.
-
-## 🧩 Core Features
-
-### 📄 Resume Skill Extraction
-
-GitReal accepts a resume PDF and extracts technical skills using an LLM.
-
-The extraction process aims to:
-- Preserve the skill categories used in the resume where possible.
-- Extract explicitly mentioned technologies rather than inventing skills.
-- Return structured data that can be processed by the rest of the application.
-- Make extracted skills available for review before repository analysis.
-
-LLM output can be incomplete or inconsistently formatted, so reliable extraction and validation are important parts of the implementation.
-
-### 🐙 GitHub Repository Analysis
-
-GitReal uses GitHub data to investigate the candidate's public repositories.
-
-Repository analysis is intended to examine signals such as:
-- Technologies declared in `package.json` dependencies and development dependencies.
-- Relevant source files that may provide additional context.
-- Which repositories contain evidence associated with a particular skill.
-
-A dependency declaration is a useful discovery signal, not proof of proficiency. Source-level evidence can provide more context, but it must also be interpreted carefully.
-
-### 🔗 Resume-to-Repository Skill Mapping
-
-The central part of GitReal is connecting each skill claimed on the resume to relevant repositories.
-
-For example:
-
-| Resume skill | Potential evidence |
-|---|---|
-| React | Repositories declaring React dependencies, with source files to investigate |
-| Express.js | Repositories declaring Express dependencies, with relevant backend files |
-| MongoDB | Repositories with evidence of MongoDB usage |
-| Python | Relevant Python repositories and source files, where available |
-
-These are illustrative examples, not guaranteed findings. The evidence available depends on the candidate's repositories and the analysis supported for each technology.
-
-### 📊 Evidence-Based Reporting
-
-The intended report will help recruiters investigate each skill individually.
-
-For each skill, GitReal aims to present:
-- The skill listed on the resume.
-- Relevant repositories and their owners.
-- The evidence detected in each repository.
-- An explanation of what the evidence supports and what remains uncertain.
-
-The emphasis is on traceable evidence and clear explanations rather than unexplained scores or automatic candidate rankings.
-
-A lack of public evidence should be reported as **evidence not found**, not as proof that a candidate lacks the skill.
-
-## 🧠 Design Principles
-
-GitReal is being developed around a few principles.
-
-**Evidence before conclusions**
-
-Repository signals should be traceable to the repositories and files they came from.
-
-**Deterministic analysis where possible**
-
-Rules and structured repository data should drive evidence detection. An LLM can help interpret information, but it should not invent repository evidence or independently determine a candidate's technical ability.
-
-**Transparency over arbitrary scores**
-
-Recruiters should be able to understand why a skill was matched to a repository and what limitations apply.
-
-**No assumptions from missing evidence**
-
-A candidate may have private repositories, professional work they cannot publish, or experience that is not represented on GitHub. Missing public evidence is not a negative verdict on ability.
-
-**Human judgment stays central**
-
-GitReal is intended to support technical screening, not replace recruiter judgment or automatically rank candidates.
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Frontend | React, TypeScript, Vite |
-| Backend | Node.js, Express |
-| Resume processing | PDF text extraction |
-| AI integration | OpenRouter-compatible chat completions API |
-| Repository data | GitHub API |
-| Database | MongoDB — planned integration |
-
-The stack reflects the current implementation and intended direction. Individual integrations and features are still being developed.
-
-## 🚧 Development Status
-
-GitReal is being built step by step, with an emphasis on understanding and validating each part of the system before expanding it.
-
-### Implemented or in progress
-
-- [x] Initial React + TypeScript + Vite frontend
-- [x] Express backend setup
-- [x] Resume PDF upload endpoint
-- [x] PDF text extraction
-- [x] LLM-based technical skill extraction
-- [x] Display extracted skill categories and skills in the frontend
-- [x] Initial GitHub repository and dependency analysis
-- [ ] Improve extraction reliability and output validation
-- [ ] Allow recruiters to review and edit extracted skills
-- [ ] Map resume skills to relevant repositories more comprehensively
-- [ ] Inspect relevant source files for additional evidence
-- [ ] Build the recruiter-facing evidence report
-- [ ] Add tests for extraction, matching, and evidence quality
-- [ ] Complete end-to-end testing and deployment
-
-The checklist will evolve as the implementation progresses. A planned feature is not considered complete simply because it appears in the intended workflow.
-
-## 🔐 Privacy and Scope
-
-GitReal is designed around evidence available from public GitHub repositories.
-
-The intended analysis should:
-- Use only repository data the integration is authorized to access.
-- Clearly identify the repositories and evidence used for each finding.
-- Avoid presenting inaccessible or unexamined code as analyzed evidence.
-- Distinguish between a lack of detected evidence and a lack of technical ability.
-
-Candidate data handling, retention, and access controls will need to be defined and implemented before production use.
-
-## ⚠️ Important Disclaimer
-
-GitReal is not a definitive measure of developer ability.
-
-Public repositories offer only a partial view of someone's work. A candidate may be highly capable without maintaining extensive public projects, and the presence of a technology in a repository does not by itself demonstrate proficiency.
-
-GitReal is intended to help recruiters investigate technical claims using available evidence. Its findings should inform further review, not serve as an automatic hiring decision.
-
-## 💡 Why GitReal?
-
-Technical skills are easy to list on a resume, but investigating the work behind those claims can take time.
-
-GitReal is being built to bridge that gap by connecting resume-listed skills with concrete repository evidence, helping recruiters move from claims to informed questions.
-
-The goal is not to decide whether a candidate is a good developer. It is to make the available evidence easier to find, understand, and evaluate.
+> **Status: v1.** GitReal detects technologies from dependencies, imports and common code patterns. It does not measure how good you are at them. See [What GitReal is not](#what-gitreal-is-not).
 
 ---
 
-**GitReal — Connecting resume claims with repository evidence.**
+## Why this exists
 
-Built incrementally, with an emphasis on transparent analysis and responsible use of AI.
+A resume says "Express.js, JWT, Tailwind CSS". Your repositories already hold the proof, but nobody, including you, has the time to go through twenty repos and find which file shows which skill. GitReal does that lookup for you and shows the results grouped by repository.
+
+It is also useful for you before an interview. If a skill is on your resume, you should know which of your own files demonstrates it.
+
+## How it works
+
+1. **Connect GitHub** (OAuth, `read:user` scope only).
+2. **Upload your resume** (PDF). Skills are extracted with an AI model and checked against a fixed structure.
+3. **Analyze.** GitReal scans up to your 20 most recently updated public repositories you own.
+4. **Review.** Each resume skill gets one of three statuses, with the evidence behind it.
+
+| Status | Meaning |
+| --- | --- |
+| **Source verified** | The technology was detected in the repository's source files. Links go to those files. |
+| **Dependency only** | The technology appears in a dependency list (such as `package.json`) but was not found in source files. |
+| **Unverified** | No matching evidence in the files that were inspected. **This does not mean you lack the skill** (see below). |
+
+If the scan was incomplete, for example because you have more than 20 repositories or GitHub failed on some files, the dashboard says so, and unverified skills are labelled **Not fully checked** instead.
+
+## What works in v1
+
+- GitHub login with OAuth state checking
+- Resume PDF upload and skill extraction
+- Scanning of up to 20 repositories: dependency files and source files
+- Detection of JavaScript/TypeScript ecosystem technologies (React, Express, Mongoose, Tailwind and others) from imports and code patterns, plus languages by file extension
+- Evidence grouped by repository, with links to the exact files on GitHub
+- Honest handling of incomplete scans
+
+## Planned next
+
+These are ideas, not promises, and I'll build them in roughly this order:
+
+- **Line-level evidence:** show the matching line, not just the file.
+- **Skills that can't be seen in code:** a clear "can't be checked from code" label for things like system design or Atlas, instead of "Unverified".
+- **More detectors:** config-file evidence for Docker, CI and deployment; REST API heuristics; more languages beyond JavaScript and TypeScript.
+- **Better rate-limit handling:** stop early and say exactly which repositories were not scanned.
+- **Practice questions from your own code:** pick a file from your evidence and get asked questions about it, so you can rehearse explaining your own work.
+
+## What GitReal is not
+
+- **Not a scorecard.** It doesn't rank, score or grade anyone.
+- **Not a judgement.** A missing signal is never treated as a negative. Private repositories, work done at a company, and skills like debugging or design never show up in public code.
+- **Not proof of ability.** Finding a technology in a file shows it is used there, not how well. GitReal also can't tell whether you wrote the code.
+- **Not a hiring tool.** It is built for developers to look at their own work.
+
+## Limitations
+
+- Only **public repositories you own** are scanned, and only the **20 most recently updated**.
+- Detection is pattern-based and currently strongest for JavaScript and TypeScript projects. Other languages are mostly detected by file extension only.
+- Very large repositories can hit GitHub's file-listing limits, in which case the scan is marked incomplete.
+- Pattern matching can be wrong in both directions. If something looks off, the link to the file lets you check it.
+- The free hosting tier sleeps when idle, so the first request after a pause can take up to a minute.
+
+## Privacy
+
+- GitReal requests the minimal GitHub scope, `read:user`. It cannot write to your repositories.
+- Your GitHub access token is kept **server-side in your session** (stored in MongoDB, expires after one day, removed on logout). It is never sent to the browser.
+- Source code is read on the server to detect technologies. **Only file paths and detected technology names are returned to the browser, not code.**
+- Your resume is processed in memory. **The PDF and its extracted skills are not saved.** The resume text is sent to an AI model provider (via OpenRouter) to extract skills.
+- Don't upload anything you wouldn't want processed by a third-party AI provider.
+
+## Tech stack
+
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS
+- **Backend:** Node.js, Express
+- **Data:** MongoDB (session storage)
+- **Integrations:** GitHub OAuth and REST API; OpenRouter for resume skill extraction
+- **Hosting:** Vercel (frontend), Render (backend), MongoDB Atlas
+
+## Run it locally
+
+You need Node.js 18 or newer, a MongoDB database (a free Atlas cluster works), a GitHub OAuth app and an OpenRouter API key.
+
+### 1. Create a GitHub OAuth app
+
+GitHub → Settings → Developer settings → OAuth Apps → New OAuth App
+
+- Homepage URL: `http://localhost:5173`
+- Authorization callback URL: `http://localhost:5000/auth/github/callback`
+
+### 2. Configure the server
+
+Create `server/.env`:
+
+```
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+SESSION_SECRET=a-long-random-string
+OPEN_ROUTER_KEY=
+OPENROUTER_MODEL=
+MONGODB_URI=
+FRONTEND_URL=http://localhost:5173
+NODE_ENV=development
+PORT=5000
+```
+
+The model you choose must support JSON output (`response_format: json_object`). Never commit `.env`.
+
+### 3. Start both apps
+
+```bash
+# terminal 1
+cd server
+npm install
+node index.js
+
+# terminal 2
+cd client
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`.
+
+### Deploying
+
+In production the frontend calls `/api/...`, and Vercel forwards that to the backend, so the session cookie stays first-party. Set `VITE_API_URL=/api` on the frontend, and use `https://<your-frontend>/api/auth/github/callback` as the OAuth callback URL.
+
+## Feedback
+
+If GitReal marks something wrongly, or misses a skill that is clearly in your code, please open an issue with the technology name and the file where it should have been found. That kind of report is the most useful thing for improving the detectors.
