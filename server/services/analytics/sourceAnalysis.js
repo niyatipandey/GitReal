@@ -317,6 +317,31 @@ const SOURCE_PATTERNS = [
     patterns: [/^\s*(?:from|import)\s+openai\b/m]
   },
 
+  {
+    technology: 'XGBoost',
+    extensions: ['.py'],
+    patterns: [/^\s*(?:from|import)\s+xgboost\b/m]
+  },
+  {
+    technology: 'PostgreSQL',
+    extensions: ['.py', '.js', '.ts', '.mjs', '.cjs', '.java', '.go'],
+    patterns: [
+      /^\s*(?:from|import)\s+(?:psycopg2?|asyncpg)\b/m,
+      /django\.db\.backends\.postgresql/,
+      /\bfrom\s*['"](?:pg|postgres)['"]/,
+      /\brequire\s*\(\s*['"](?:pg|postgres)['"]\s*\)/,
+      /\bpostgres(?:ql)?(?:\+\w+)?:\/\//,
+      /\bjdbc:postgresql:/,
+      /github\.com\/(?:lib\/pq|jackc\/pgx)/
+    ]
+  },
+
+  {
+    technology: 'OpenRouter',
+    extensions: ['.py', '.js', '.ts', '.mjs', '.cjs'],
+    patterns: [/https:\/\/openrouter\.ai\/api\b/]
+  },
+
   // Java ecosystem
   {
     technology: 'Spring Boot',

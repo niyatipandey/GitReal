@@ -8,6 +8,7 @@ import {
   ChartNoAxesCombined,
   CheckCircle2,
   AlertCircle,
+  CircleHelp,
   Layers3,
   ChevronDown,
   LogOut,
@@ -45,6 +46,10 @@ function AnalysisDashboard({
   const unverifiedSkills = data.skillMatches.filter(
     skill => skill.status === 'not_verified'
   ).length
+
+  const notCheckable = data.skillMatches.filter(
+    skill => skill.status === 'not_checkable'
+  )
 
   // Treat a missing or unclear summary as "not complete".
   const scanComplete = data.scanSummary?.scanComplete === true
@@ -112,6 +117,13 @@ function AnalysisDashboard({
       icon: AlertCircle,
       color: 'text-red-400',
       background: 'bg-red-500/10',
+    },
+    {
+      label: "Can't check",
+      value: notCheckable.length,
+      icon: CircleHelp,
+      color: 'text-slate-400',
+      background: 'bg-slate-500/10',
     },
     {
       label: 'Repositories',
@@ -260,7 +272,7 @@ function AnalysisDashboard({
           )}
 
           {/* Summary Cards */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-8">
+          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-4 mb-8">
 
             {summaryCards.map(card => {
               const Icon = card.icon
@@ -288,6 +300,16 @@ function AnalysisDashboard({
             })}
 
           </section>
+
+          {notCheckable.length > 0 && (
+            <p className="mb-6 rounded-xl border border-[#252d38] bg-[#111820] p-4 text-sm leading-6 text-gray-400">
+              <span className="font-medium text-gray-200">
+                Can't be checked from code:
+              </span>
+              {' '}{[...new Set(notCheckable.map(item => item.skill))].join(', ')}.
+              {' '}GitReal has no way to detect these yet. This says nothing about whether you have them.
+            </p>
+          )}
 
           {/* Tabs */}
           <div className="border-b border-[#252d38] flex gap-7 overflow-x-auto mb-6">

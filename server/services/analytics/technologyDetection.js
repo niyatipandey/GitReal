@@ -99,6 +99,7 @@ const TECHNOLOGY_MAP = {
   'stripe': 'Stripe',
 
   // Deployment and cloud
+  '@vercel/analytics': 'Vercel', '@vercel/speed-insights': 'Vercel',
   '@vercel/node': 'Vercel',
   'serverless': 'Serverless Framework'
 };
@@ -113,6 +114,7 @@ const PYTHON_MAP = {
   'openai': 'OpenAI', 'groq': 'Groq', 'anthropic': 'Anthropic',
   'sqlalchemy': 'SQLAlchemy', 'pytest': 'Pytest', 'pymongo': 'MongoDB',
   'psycopg2': 'PostgreSQL', 'psycopg2-binary': 'PostgreSQL',
+  'xgboost': 'XGBoost', 'psycopg': 'PostgreSQL', 'asyncpg': 'PostgreSQL',
   'mysql-connector-python': 'MySQL', 'redis': 'Redis', 'selenium': 'Selenium'
 };
 
