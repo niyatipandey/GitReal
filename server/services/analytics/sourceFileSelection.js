@@ -52,7 +52,10 @@ const SOURCE_EXTENSIONS = new Set([
   '.sass',
 
   // Database
-  '.sql'
+  '.sql',
+
+  // Notebooks, Vue and Dart
+  '.ipynb', '.vue', '.dart'
 ]);
 
 const ENTRY_POINT_PRIORITY = [

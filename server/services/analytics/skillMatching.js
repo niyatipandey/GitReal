@@ -1,4 +1,25 @@
-const { normalizeTechnologyName, IMPLIED_BY: IMPLIED_BY_RAW } = require('./technologyRegistry');
+const { normalizeTechnologyName, isKnownTechnology, IMPLIED_BY: IMPLIED_BY_RAW } = require('./technologyRegistry');
+const DETECTABLE = require('./detectable');
+
+// Names that contain a separator but mean one thing.
+const KEEP_WHOLE = new Set(['pl/sql', 'ci/cd']);
+
+const isKnown = name =>
+  isKnownTechnology(name) || DETECTABLE.has(normalizeForMatching(name));
+
+// "React/Node.js" or "Data Visualization (Recharts)" becomes separate skills,
+// but only when at least one part is a technology we recognise.
+function splitSkill(skill) {
+  const whole = skill.trim();
+  if (isKnown(whole) || KEEP_WHOLE.has(whole.toLowerCase())) return [whole];
+
+  const parts = whole
+    .split(/\/|,|&|\||\(|\)|\band\b/i)
+    .map(part => part.trim())
+    .filter(Boolean);
+
+  return parts.some(isKnown) ? parts : [whole];
+}
 
 function normalizeForMatching(name) {
   if (typeof name !== 'string' || !name.trim()) return null;
@@ -45,8 +66,12 @@ function findSkillsToInvestigate(resumeSkills, technologyEvidence = {}) {
     );
 
   for (const [category, skills] of Object.entries(resumeSkills || {})) {
-    for (const skill of skills || []) {
+    const seen = new Set();
+
+    for (const skill of (skills || []).flatMap(splitSkill)) {
       const normalizedSkill = normalizeForMatching(skill);
+      if (seen.has(normalizedSkill)) continue;
+      seen.add(normalizedSkill);
 
       let repositories = entriesFor(skill).flatMap(
         ([, technology]) => technology.repositories || []
@@ -73,7 +98,9 @@ function findSkillsToInvestigate(resumeSkills, technologyEvidence = {}) {
         item => item.type === 'dependency'
       );
 
-      let status = 'not_verified';
+      let status = DETECTABLE.has(normalizedSkill)
+        ? 'not_verified'
+        : 'not_checkable';
 
       if (hasSourceEvidence) {
         status = 'source_verified';

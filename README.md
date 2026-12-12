@@ -21,13 +21,14 @@ It is also useful for you before an interview. If a skill is on your resume, you
 1. **Connect GitHub** (OAuth, `read:user` scope only).
 2. **Upload your resume** (PDF). Skills are extracted with an AI model and checked against a fixed structure.
 3. **Analyze.** GitReal scans up to your 20 most recently updated public repositories you own.
-4. **Review.** Each resume skill gets one of three statuses, with the evidence behind it.
+4. **Review.** Each resume skill gets one of four statuses, with the evidence behind it.
 
 | Status | Meaning |
 | --- | --- |
 | **Source verified** | The technology was detected in the repository's source files. Links go to those files. |
 | **Dependency only** | The technology appears in a dependency list (such as `package.json`) but was not found in source files. |
-| **Unverified** | No matching evidence in the files that were inspected. **This does not mean you lack the skill** (see below). |
+| **Not found in scanned files** | No matching evidence in the files that were inspected. **This does not mean you lack the skill** (see below). |
+| **Can't check from code** | GitReal has no detector for this skill yet. |
 
 If the scan was incomplete, for example because you have more than 20 repositories or GitHub failed on some files, the dashboard says so, and unverified skills are labelled **Not fully checked** instead.
 

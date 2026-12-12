@@ -127,7 +127,9 @@ async function scanRepository(repo, token) {
                 !pathParts.some(part => excludedDirs.has(part)) &&
                 (
                     file.path === 'package.json' ||
-                    file.path.endsWith('/package.json')
+                    file.path.endsWith('/package.json') ||
+                    file.path === 'requirements.txt' ||
+                    file.path.endsWith('/requirements.txt')
                 )
             );
         });
@@ -161,11 +163,13 @@ async function scanRepository(repo, token) {
                         }
                     );
 
-                    const packageJson = decodePackageJson(
-                        response.data.content
-                    );
-
-                    const technologies = detectTechnologies(packageJson);
+                    const technologies = file.path.endsWith('requirements.txt')
+                        ? detectTechnologies.detectPythonTechnologies(
+                            Buffer.from(response.data.content, 'base64').toString('utf-8')
+                        )
+                        : detectTechnologies(
+                            decodePackageJson(response.data.content)
+                        );
 
                     return {
                         success: true,

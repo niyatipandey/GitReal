@@ -107,7 +107,7 @@ function AnalysisDashboard({
       background: 'bg-amber-500/10',
     },
     {
-      label: scanComplete ? 'Unverified' : 'Not fully checked',
+      label: scanComplete ? 'Not found' : 'Not fully checked',
       value: unverifiedSkills,
       icon: AlertCircle,
       color: 'text-red-400',
@@ -473,7 +473,7 @@ function AnalysisDashboard({
 
                 <div className="rounded-xl border border-slate-700 bg-slate-900 p-5">
                   <p className="text-sm text-slate-400">
-                    {scanComplete ? 'Unverified skills' : 'Not fully checked'}
+                    {scanComplete ? 'Not found in scanned files' : 'Not fully checked'}
                   </p>
 
                   <h3 className="mt-3 text-3xl font-bold text-slate-300">
@@ -512,9 +512,16 @@ function AnalysisDashboard({
 
                   <li>
                     <span className="font-medium text-slate-300">
-                      Unverified:
+                      Not found in scanned files:
                     </span>
                     {' '}No matching evidence was found in the files inspected. This does not establish that you lack the skill.
+                  </li>
+
+                  <li>
+                    <span className="font-medium text-slate-300">
+                      Can't check from code:
+                    </span>
+                    {' '}GitReal has no detector for this skill yet.
                   </li>
 
                 </ul>

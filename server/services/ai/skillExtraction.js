@@ -112,10 +112,10 @@ async function extractSkillsFromResume(resumeText) {
             {
                 model,
                 response_format: {
-                    type: 'json_object',
-                    temperature: 0,
-                    max_tokens: 2000,
+                    type: 'json_object'
                 },
+                temperature: 0,
+                max_tokens: 2000,
                 messages: [
                     {
                         role: 'system',

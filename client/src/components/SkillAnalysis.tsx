@@ -248,13 +248,15 @@ return (
             const statusLabel = {
               source_verified: 'Source verified',
               dependency_only: 'Dependency only',
-              not_verified: scanComplete ? 'Unverified' : 'Not fully checked',
+              not_verified: scanComplete ? 'Not found in scanned files' : 'Not fully checked',
+              not_checkable: "Can't check from code",
             }[skill.status]
 
             const statusStyle = {
               source_verified: 'bg-emerald-500/10 text-emerald-400',
               dependency_only: 'bg-amber-500/10 text-amber-400',
               not_verified: 'bg-gray-500/10 text-gray-400',
+              not_checkable: 'bg-slate-500/10 text-slate-500',
             }[skill.status]
 
             return (
@@ -319,7 +321,9 @@ return (
                         <EvidenceGroups evidence={skill.evidence} repoOwners={repoOwners} />
                       ) : (
                         <p className="text-sm leading-relaxed text-gray-400">
-                          {scanComplete
+                          {skill.status === 'not_checkable'
+                            ? "GitReal has no way to detect this skill yet. This says nothing about whether you have it."
+                            : scanComplete
                             ? 'No matching evidence was found in the inspected repository files. This does not mean you lack this skill; it means the analysis could not verify it from the files inspected.'
                             : 'The scan was incomplete, so this skill may exist in files or repositories that were not inspected. This does not mean you lack it.'}
                         </p>

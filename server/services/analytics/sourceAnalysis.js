@@ -36,7 +36,9 @@ const LANGUAGE_BY_EXTENSION = {
   '.css': 'CSS',
   '.scss': 'Sass',
   '.sass': 'Sass',
-  '.sql': 'SQL'
+  '.sql': 'SQL',
+  '.vue': 'Vue.js',
+  '.dart': 'Dart'
 };
 
 const SOURCE_PATTERNS = [
@@ -284,6 +286,37 @@ const SOURCE_PATTERNS = [
     ]
   },
 
+  {
+    technology: 'Scikit-learn',
+    extensions: ['.py'],
+    patterns: [/^\s*(?:from|import)\s+sklearn\b/m]
+  },
+  {
+    technology: 'OpenCV',
+    extensions: ['.py'],
+    patterns: [/^\s*(?:from|import)\s+cv2\b/m]
+  },
+  {
+    technology: 'Keras',
+    extensions: ['.py'],
+    patterns: [/^\s*(?:from|import)\s+keras\b/m]
+  },
+  {
+    technology: 'Hugging Face Transformers',
+    extensions: ['.py'],
+    patterns: [/^\s*(?:from|import)\s+transformers\b/m]
+  },
+  {
+    technology: 'LangChain',
+    extensions: ['.py'],
+    patterns: [/^\s*(?:from|import)\s+langchain\w*\b/m]
+  },
+  {
+    technology: 'OpenAI',
+    extensions: ['.py'],
+    patterns: [/^\s*(?:from|import)\s+openai\b/m]
+  },
+
   // Java ecosystem
   {
     technology: 'Spring Boot',
@@ -391,12 +424,31 @@ const SOURCE_PATTERNS = [
   }
 ];
 
+// Return the code cells of a Jupyter notebook as one Python source string.
+function notebookCode(content) {
+  try {
+    return (JSON.parse(content).cells || [])
+      .filter(cell => cell.cell_type === 'code')
+      .map(cell => [].concat(cell.source || []).join(''))
+      .join('\n');
+  } catch {
+    return '';
+  }
+}
+
 function detectSourceTechnologies(content, filePath = '') {
   if (typeof content !== 'string' || !content.trim()) {
     return [];
   }
 
-  const extension = path.extname(filePath).toLowerCase();
+  let extension = path.extname(filePath).toLowerCase();
+
+  if (extension === '.ipynb') {
+    content = notebookCode(content);
+    if (!content.trim()) return [];
+    extension = '.py';
+  }
+
   const technologies = new Set();
 
   // Identify the programming language from the file extension.
@@ -410,7 +462,9 @@ function detectSourceTechnologies(content, filePath = '') {
   const baseName = path.basename(filePath);
 
   for (const detector of SOURCE_PATTERNS) {
-    if (!detector.extensions.includes(extension)) continue;
+    // Vue single-file components contain ordinary JavaScript.
+    const matchAs = extension === '.vue' ? '.js' : extension;
+    if (!detector.extensions.includes(matchAs)) continue;
     if (detector.excludeFiles?.some(re => re.test(baseName))) continue;
 
     if (detector.patterns.some(pattern => pattern.test(content))) {
@@ -422,3 +476,7 @@ function detectSourceTechnologies(content, filePath = '') {
 }
 
 module.exports = detectSourceTechnologies;
+module.exports.SOURCE_TECHNOLOGIES = [
+  ...Object.values(LANGUAGE_BY_EXTENSION),
+  ...SOURCE_PATTERNS.map(detector => detector.technology)
+];

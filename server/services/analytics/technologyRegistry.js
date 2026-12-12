@@ -66,6 +66,11 @@ const TECHNOLOGY_REGISTRY = {
     aliases: ['CSS3']
   },
 
+  'Dart': {
+    category: 'language',
+    aliases: []
+  },
+
   // 2. Frontend frameworks and libraries
   'React': {
     category: 'frontend',
@@ -193,7 +198,7 @@ const TECHNOLOGY_REGISTRY = {
   // 4. Databases and ORMs
   'MongoDB': {
     category: 'database',
-    aliases: ['Mongo']
+    aliases: ['Mongo', 'MongoDB Atlas']
   },
   'Mongoose': {
     category: 'database',
@@ -513,7 +518,12 @@ const IMPLIED_BY = {
   'React': ['React Router', 'Next.js', 'Material UI', 'Ant Design', 'Recharts']
 };
 
+function isKnownTechnology(name) {
+  return Object.hasOwn(TECHNOLOGY_LOOKUP, normalizeText(name));
+}
+
 module.exports = {
+  isKnownTechnology,
   TECHNOLOGY_REGISTRY,
   normalizeTechnologyName,
   IMPLIED_BY

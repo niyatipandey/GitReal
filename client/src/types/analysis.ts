@@ -15,7 +15,7 @@ export interface SkillRepository {
 export interface SkillMatch {
   category: string
   skill: string
-  status: 'source_verified' | 'dependency_only' | 'not_verified'
+  status: 'source_verified' | 'dependency_only' | 'not_verified' | 'not_checkable'
   repositories: SkillRepository[]
   evidence: EvidenceItem[]
 }
