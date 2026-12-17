@@ -4,7 +4,7 @@
 
 GitReal is a tool for developers. You connect your GitHub account, upload your resume, and GitReal maps each skill on the resume to the files in your public repositories where that technology actually appears. Every result links to the exact file on GitHub, so you can see the evidence and click through to it.
 
-**Live demo:** [https://git-real-blond.vercel.app/]
+**Live demo:** [https://trygitreal.vercel.app/]
 
 > **Status: v1.** GitReal detects technologies from dependencies, imports and common code patterns. It does not measure how good you are at them. See [What GitReal is not](#what-gitreal-is-not).
 
